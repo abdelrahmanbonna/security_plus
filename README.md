@@ -47,7 +47,7 @@ A Flutter security plugin that detects risky device environments: root (Android)
 | Flutter | 3.41.0 |
 | Dart | 3.11.0 |
 | Android | minSdk 16 (compileSdk / targetSdk 35) |
-| iOS | 12.0, **Swift Package Manager only** |
+| iOS | 13.0, **Swift Package Manager only** |
 
 ## Installation
 
