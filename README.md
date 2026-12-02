@@ -234,7 +234,7 @@ try {
 
 ## How the checks work
 
-All checks are best-effort heuristics. Native code catches its own errors and returns `false` when a check can't run.
+All checks are best-effort heuristics. Native code catches most of its own errors and returns `false` when a check can't run. The exception is `isMockLocationEnabled` on Android: without location permission it throws a `PlatformException` (wrapping a `SecurityException`), so request the permission first or catch it.
 
 ### Root detection (Android)
 
