@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.example.security_plus_example"
-    compileSdk = 35
+    compileSdk = flutter.compileSdkVersion
     ndkVersion = "27.0.12077973"
 
     compileOptions {
@@ -15,7 +15,9 @@ android {
     }
 
     kotlin {
-        jvmToolchain(11)
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
+        }
     }
 
     defaultConfig {
@@ -40,4 +42,15 @@ android {
 
 flutter {
     source = "../.."
+}
+
+// AGP 9 requires unique namespaces; Flutter's integration_test pulls espresso 3.2.0,
+// whose espresso-core and espresso-idling-resource share one namespace.
+configurations.configureEach {
+    resolutionStrategy {
+        force("androidx.test.espresso:espresso-core:3.6.1")
+        force("androidx.test.espresso:espresso-idling-resource:3.6.1")
+        force("androidx.test:runner:1.6.2")
+        force("androidx.test:rules:1.6.1")
+    }
 }
