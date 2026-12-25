@@ -1,4 +1,120 @@
-log(e.toString());
+import 'dart:async';
+import 'dart:developer';
+import 'dart:io';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:security_plus/security_plus.dart';
+import 'package:permission_handler/permission_handler.dart';
+
+void main() {
+  runApp(const MyApp());
+}
+
+class MyApp extends StatefulWidget {
+  const MyApp({Key? key}) : super(key: key);
+
+  @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  bool _isRooted = true,
+      _isDev = false,
+      _isExtStorage = false,
+      _isEmulator = false;
+  bool _isMockLocationEnabled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkPermissionsAndInitialize();
+  }
+
+  Future<void> _checkPermissionsAndInitialize() async {
+    if (Platform.isAndroid) {
+      final locationStatus = await Permission.location.request();
+      if (locationStatus.isGranted) {
+        await _initializeSecurityChecks();
+      } else {
+        log('Location permission denied');
+        // Handle permission denied case
+      }
+    } else {
+      await _initializeSecurityChecks();
+    }
+  }
+
+  Future<void> _initializeSecurityChecks() async {
+    await isRooted();
+    await isExtStorage();
+    await isEmulator();
+    await isDevelopment();
+    await isMockLocationEnabled();
+  }
+
+  Future<void> isRooted() async {
+    try {
+      bool result = Platform.isAndroid
+          ? await SecurityPlus.isRooted
+          : await SecurityPlus.isJailBroken;
+      setState(() {
+        _isRooted = result;
+      });
+    } catch (e) {
+      log('\x1B[31m${"=====error======"}\x1B[0m');
+      log(e.toString());
+    }
+  }
+
+  Future<void> isExtStorage() async {
+    if (Platform.isAndroid) {
+      try {
+        bool result = await SecurityPlus.isOnExternalStorage;
+        setState(() {
+          _isExtStorage = result;
+        });
+      } catch (e) {
+        log('\x1B[31m${"=====error======"}\x1B[0m');
+        log(e.toString());
+      }
+    }
+  }
+
+  Future<void> isEmulator() async {
+    try {
+      bool result = await SecurityPlus.isEmulator;
+      setState(() {
+        _isEmulator = result;
+      });
+    } catch (e) {
+      log('\x1B[31m${"=====error======"}\x1B[0m');
+      log(e.toString());
+    }
+  }
+
+  Future<void> isDevelopment() async {
+    if (!Platform.isAndroid) return;
+    try {
+      bool result = await SecurityPlus.isDevelopmentModeEnable;
+      setState(() {
+        _isDev = result;
+      });
+    } catch (e) {
+      log('\x1B[31m${"=====error======"}\x1B[0m');
+      log(e.toString());
+    }
+  }
+
+  Future<void> isMockLocationEnabled() async {
+    if (!Platform.isAndroid) return;
+    try {
+      bool result = await SecurityPlus.isMockLocationEnabled;
+      setState(() {
+        _isMockLocationEnabled = result;
+      });
+    } catch (e) {
+      log('\x1B[31m${"=====error======"}\x1B[0m');
+      log(e.toString());
     }
   }
 
@@ -7,104 +123,25 @@ log(e.toString());
     return MaterialApp(
       home: Scaffold(
         appBar: AppBar(
-          title: const Text('Security Plus Demo'),
+          title: const Text('Security Plus Example'),
         ),
-        body: Padding(
-          padding: const EdgeInsets.all(16.0),
+        body: Center(
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Text('Security Checks', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 16),
-              
-              _buildSecurityItem(
-                label: 'Is Rooted',
-                value: _isRooted,
-                onTap: isRooted,
-              ),
-              const SizedBox(height: 8),
-              
-              _buildSecurityItem(
-                label: 'Is on External Storage',
-                value: _isExtStorage,
-                onTap: isExtStorage,
-              ),
-              const SizedBox(height: 8),
-              
-              _buildSecurityItem(
-                label: 'Is Emulator',
-                value: _isEmulator,
-                onTap: isEmulator,
-              ),
-              const SizedBox(height: 8),
-              
-              _buildSecurityItem(
-                label: 'Is Development Mode Enabled',
-                value: _isDev,
-                onTap: isDevelopment,
-              ),
-              const SizedBox(height: 8),
-              
-              _buildSecurityItem(
-                label: 'Is Mock Location Enabled',
-                value: _isMockLocationEnabled,
-                onTap: isMockLocationEnabled,
-              ),
-              const SizedBox(height: 8),
-              
-              _buildSecurityItem(
-                label: 'Is Frida/BusyBox Detected',
-                value: _isFridaBusyBox,
-                onTap: isFridaBusyBoxCheck,
+              Text('Device is ${_isRooted ? "" : "not"} rooted'),
+              Text('Device is ${_isEmulator ? "" : "not"} an emulator'),
+              if (Platform.isAndroid) ...[
+                Text('App is ${_isExtStorage ? "" : "not"} on external storage'),
+                Text('Device is ${_isDev ? "" : "not"} in development mode'),
+                Text('Mock location is ${_isMockLocationEnabled ? "enabled" : "disabled"}'),
+              ],
+              ElevatedButton(
+                onPressed: _checkPermissionsAndInitialize,
+                child: const Text('Refresh Security Checks'),
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSecurityItem({
-    required String label,
-    required bool value,
-    required Future<void> Function() onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        margin: const EdgeInsets.only(bottom: 8),
-        decoration: BoxDecoration(
-          color: value ? Colors.green.shade100 : Colors.red.shade100,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: value ? Colors.green.shade400 : Colors.red.shade400,
-            width: 2,
-          ),
-        ),
-        child: Row(
-          children: [
-            Icon(
-              value ? Icons.security : Icons.warning,
-              color: value ? Colors.green.shade900 : Colors.red.shade900,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w500,
-                  color: value ? Colors.green.shade900 : Colors.red.shade900,
-                ),
-              ),
-            ),
-            Icon(
-              value ? Icons.check_circle : Icons.error,
-              color: value ? Colors.green.shade900 : Colors.red.shade900,
-              size: 28,
-            ),
-          ],
         ),
       ),
     );

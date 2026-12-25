@@ -36,7 +36,6 @@ A Flutter security plugin that detects risky device environments: root (Android)
 | Development mode | `SecurityPlus.isDevelopmentModeEnable` | ✅ | ❌ |
 | Mock location | `SecurityPlus.isMockLocationEnabled` | ✅ | ❌ |
 | External storage | `SecurityPlus.isOnExternalStorage` | ✅ | ❌ |
-| Frida / BusyBox | `SecurityPlus.isFridaBusyBox` | ✅ | ✅ |
 
 > [!WARNING]
 > Calling a check on a platform that doesn't support it throws a `MissingPluginException`. Check `Platform.isAndroid` / `Platform.isIOS` from `dart:io` first.
@@ -233,38 +232,6 @@ try {
 }
 ```
 
-#### Frida / BusyBox Detection (Android and iOS)
-
-Returns `true` if any of the following detection layers find a match:
-
-**Android:**
-1. **Frida agent libraries** in `/proc/self/maps`
-2. **Jailbreak package managers** (Magisk, SuperSU, etc.)
-3. **Jailbreak installation paths**
-4. **Hooking frameworks** (Frida.dylib variants)
-5. **Suspicious files** (su binaries, magisk)
-6. **Superuser apps** (known superuser app packages)
-7. **Native hooks** (nativeLoad hook detection)
-
-**iOS:**
-1. **Frida agent libraries** (10 common paths)
-2. **Jailbreak package managers** (8 package manager paths)
-3. **Jailbreak installation paths** (6 installation path variants)
-4. **Hooking frameworks** (8 framework paths)
-
-Both platforms use multi-layer detection with early exit for performance. Each layer returns `true` if any match is found.
-
-```dart
-try {
-  bool isFridaBusyBox = await SecurityPlus.isFridaBusyBox;
-  if (isFridaBusyBox) {
-    // Handle Frida/BusyBox detection
-  }
-} catch (e) {
-  // Handle errors
-}
-```
-
 ## How the checks work
 
 All checks are best-effort heuristics. Native code catches most of its own errors and returns `false` when a check can't run. The exception is `isMockLocationEnabled` on Android: without location permission it throws a `PlatformException` (wrapping a `SecurityException`), so request the permission first or catch it.
@@ -277,27 +244,6 @@ All checks are best-effort heuristics. Native code catches most of its own error
 2. **Frida libraries**: Frida agent/gadget libraries mapped into the app process (`/proc/self/maps`)
 3. **Tampering processes**: running `frida`, `frida-server`, `frida-helper`, `frida-agent`, `magisk` or `magiskd` processes
 4. **Root files**: `su` binaries and SuperSU / Superuser files in common system paths
-
-### Frida / BusyBox detection (Android and iOS)
-
-`isFridaBusyBox` returns `true` if any of these layers detect Frida/BusyBox:
-
-**Android:**
-1. **Frida agent libraries** in `/proc/self/maps`
-2. **Jailbreak package managers** (Magisk, SuperSU, etc.)
-3. **Jailbreak installation paths**
-4. **Hooking frameworks** (Frida.dylib variants)
-5. **Suspicious files** (su binaries, magisk)
-6. **Superuser apps** (known superuser app packages)
-7. **Native hooks** (nativeLoad hook detection)
-
-**iOS:**
-1. **Frida agent libraries** (10 common paths)
-2. **Jailbreak package managers** (8 package manager paths)
-3. **Jailbreak installation paths** (6 installation path variants)
-4. **Hooking frameworks** (8 framework paths)
-
-Both platforms use multi-layer detection with early exit for performance. Each layer returns `true` if any match is found.
 
 ### Jailbreak detection (iOS)
 
