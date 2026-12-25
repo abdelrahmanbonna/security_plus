@@ -3,7 +3,7 @@
 Quick reference for AI assistants working on this repo. Read this first instead of exploring the codebase.
 
 ## What it is
-Flutter plugin (pub.dev: `security_plus`, v4.1.0) that reports device security signals to Dart as `bool`s:
+Flutter plugin (pub.dev: `security_plus`, v4.2.0) that reports device security signals to Dart as `bool`s:
 root (Android), jailbreak (iOS), emulator, developer mode, app on external storage, mock location.
 
 - Android: Kotlin, package `com.absolutions.security_plus`
@@ -29,6 +29,7 @@ ios/security_plus/Sources/security_plus/SecurityPlusPlugin.swift  handle(_:resul
 | `isDevelopmentModeEnable` | `SecurityPlus.isDevelopmentModeEnable` | ✅ `Settings.Global.DEVELOPMENT_SETTINGS_ENABLED` | ❌ `notImplemented` (no public iOS API for Developer Mode) |
 | `isMockLocationEnabled` | `SecurityPlus.isMockLocationEnabled` | ✅ AppOps `OPSTR_MOCK_LOCATION` + `Location.isFromMockProvider` (needs location permission) | ❌ `notImplemented` |
 | `isOnExternalStorage` | `SecurityPlus.isOnExternalStorage` | ✅ `FLAG_EXTERNAL_STORAGE` / filesDir path | ❌ `notImplemented` |
+| `isLogcatDetected` | `SecurityPlus.isLogcatDetected` | ✅ ADB/USB & wireless debugging + logcat viewer apps + `logcatd` props + `logcat`/`logcatd` processes (`/proc` & `ps`) | ❌ `notImplemented` |
 
 Unsupported methods reply `notImplemented` on both platforms, which throws `MissingPluginException` in Dart. iOS `handle()` is a `switch` with a `default: result(FlutterMethodNotImplemented)`; keep that default so every call gets a reply.
 

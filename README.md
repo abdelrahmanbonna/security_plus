@@ -1,6 +1,6 @@
 # Security Plus
 
-A Flutter security plugin that detects risky device environments: root (Android), jailbreak (iOS), emulators, developer mode, mock location and apps installed on external storage.
+A Flutter security plugin that detects risky device environments: root (Android), jailbreak (iOS), emulators, developer mode, mock location, logcat, and apps installed on external storage.
 
 [![pub package](https://img.shields.io/pub/v/security_plus.svg)](https://pub.dev/packages/security_plus)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
@@ -25,6 +25,7 @@ A Flutter security plugin that detects risky device environments: root (Android)
   - Developer options (development mode) detection
   - Mock location detection
   - App installed on external storage detection
+  - Logcat detection (ADB/USB & wireless debugging, installed logcat viewer apps, persistent `logcatd` service/properties, and running `logcat`/`logcatd` processes)
 
 ## Platform Support
 
@@ -36,6 +37,7 @@ A Flutter security plugin that detects risky device environments: root (Android)
 | Development mode | `SecurityPlus.isDevelopmentModeEnable` | ✅ | ❌ |
 | Mock location | `SecurityPlus.isMockLocationEnabled` | ✅ | ❌ |
 | External storage | `SecurityPlus.isOnExternalStorage` | ✅ | ❌ |
+| Logcat detection | `SecurityPlus.isLogcatDetected` | ✅ | ❌ |
 
 > [!WARNING]
 > Calling a check on a platform that doesn't support it throws a `MissingPluginException`. Check `Platform.isAndroid` / `Platform.isIOS` from `dart:io` first.
@@ -55,7 +57,7 @@ Add this to your package's `pubspec.yaml` file:
 
 ```yaml
 dependencies:
-  security_plus: ^4.1.0
+  security_plus: ^4.2.0
 ```
 
 ## Platform Setup
@@ -124,13 +126,14 @@ Future<void> checkDeviceSecurity() async {
       final isRooted = await SecurityPlus.isRooted;
       final isDevelopmentMode = await SecurityPlus.isDevelopmentModeEnable;
       final isExternalStorage = await SecurityPlus.isOnExternalStorage;
+      final isLogcatDetected = await SecurityPlus.isLogcatDetected;
 
       // Mock location detection needs the location permission.
       final status = await Permission.location.request();
       final isMockLocation =
           status.isGranted && await SecurityPlus.isMockLocationEnabled;
 
-      if (isRooted || isEmulator || isMockLocation) {
+      if (isRooted || isEmulator || isMockLocation || isLogcatDetected) {
         // Handle security risks
       }
     } else if (Platform.isIOS) {
@@ -232,6 +235,21 @@ try {
 }
 ```
 
+#### Logcat Detection (Android)
+
+Returns `true` when logcat activity or logcat-enabling conditions are detected on Android.
+
+```dart
+try {
+  bool isLogcatDetected = await SecurityPlus.isLogcatDetected;
+  if (isLogcatDetected) {
+    // Handle logcat detection
+  }
+} catch (e) {
+  // Handle errors
+}
+```
+
 ## How the checks work
 
 All checks are best-effort heuristics. Native code catches most of its own errors and returns `false` when a check can't run. The exception is `isMockLocationEnabled` on Android: without location permission it throws a `PlatformException` (wrapping a `SecurityException`), so request the permission first or catch it.
@@ -257,6 +275,15 @@ All checks are best-effort heuristics. Native code catches most of its own error
 ### Mock location (Android)
 
 `isMockLocationEnabled` checks whether this app is allowed to provide mock locations (AppOps on Android 6.0+, or the developer setting on older versions). It also checks whether the last known GPS or network location came from a mock provider.
+
+### Logcat detection (Android)
+
+`isLogcatDetected` returns `true` if any of these layers detects logcat or logcat-enabling conditions:
+
+1. **ADB / USB & wireless debugging**: checks `Settings.Global.ADB_ENABLED`, `adb_wifi_enabled` (Android 11+), and whether `init.svc.adbd` is `running` (catches host-side `adb logcat` even on Android 7+ where SELinux `hidepid=2` hides shell processes from apps)
+2. **Logcat viewer apps**: checks for known installed logcat reader packages (e.g., MatLog, CatLog, Logcat Reader, Logcat Extreme, LogFox, aLogcat, SysLog) using `<queries>` package visibility declarations
+3. **Persistent logcat service & properties**: checks whether `init.svc.logcatd` is `running` or `persist.logd.logpersistd` enables `logcatd`
+4. **Running logcat processes**: scans `/proc/<pid>/comm`, `/proc/<pid>/cmdline`, and `ps` output for active `logcat` or `logcatd` processes
 
 ## Example
 
