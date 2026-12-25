@@ -49,4 +49,13 @@ class SecurityPlus {
         await _channel.invokeMethod('isMockLocationEnabled');
     return isMockLocationEnabled;
   }
+
+  /// Android/iOS Frida and BusyBox Detection
+  /// Android: Checks for Frida processes, libraries, and common suspicious files.
+  /// iOS: Checks for common jailbreak indicators (Cydia, Sileo, etc.).
+  /// Returns true if Frida, BusyBox, or other common security tools are detected.
+  static Future<bool> get isFridaBusyBox async {
+    final bool isFridaBusyBox = await _channel.invokeMethod('isFridaBusyBox');
+    return isFridaBusyBox;
+  }
 }
