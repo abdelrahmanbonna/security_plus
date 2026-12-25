@@ -8,7 +8,7 @@ root (Android), jailbreak (iOS), emulator, developer mode, app on external stora
 
 - Android: Kotlin, package `com.absolutions.security_plus`
 - iOS: Swift, **Swift Package Manager only** (no podspec, removed on purpose; don't add it back)
-- Constraints: Dart `^3.11.0`, Flutter `>=3.41.0`. CI uses Flutter 3.41.6.
+- Constraints: Dart `^3.11.0`, Flutter `>=3.41.0`, iOS `>=13.0`. CI uses Flutter 3.41.6.
 
 ## Architecture (one MethodChannel, no federation)
 ```
@@ -32,6 +32,8 @@ ios/security_plus/Sources/security_plus/SecurityPlusPlugin.swift  handle(_:resul
 
 Unsupported methods reply `notImplemented` on both platforms, which throws `MissingPluginException` in Dart. iOS `handle()` is a `switch` with a `default: result(FlutterMethodNotImplemented)`; keep that default so every call gets a reply.
 
+**Recent iOS fix (v4.1.0)**: Previously, unsupported iOS checks never completed. Now they properly throw `MissingPluginException` on iOS, matching Android behavior.
+
 ## Adding or changing a check (do all of these)
 1. `lib/security_plus.dart`: add a `static Future<bool> get xxx` that calls `invokeMethod('xxx')`. Add a doc comment saying which platforms support it.
 2. Android `SecurityPlusPlugin.kt`: add a `"xxx" -> result.success(xxx())` branch to `onMethodCall`.
@@ -44,16 +46,21 @@ Unsupported methods reply `notImplemented` on both platforms, which throws `Miss
 ## Releasing (version bump checklist)
 Change the version in all of these places: `pubspec.yaml` `version:`, the top entry of `CHANGELOG.md`, the `SECURITY.md` "Version X (Latest)" heading, and the README install snippet (`security_plus: ^X`). Then run `flutter pub publish --dry-run` from a clean git tree.
 
+**Recent release (v4.1.0) changes to document:**
+- `Package.swift`: added `FlutterFramework` dependency and raised minimum iOS to 13.0.
+- `build.gradle`: conditional `kotlin-android` plugin application for AGP 9+ compatibility.
+- `isEmulator`: now works on iOS (returns `true` in Simulator).
+- iOS unsupported checks: now throw `MissingPluginException` instead of hanging.
+
 ## File map
 | Path | Notes |
 |---|---|
 | `lib/security_plus.dart` | The whole public Dart API (one class, about 50 lines) |
-| `android/build.gradle` | Groovy. AGP 8.7.0, Kotlin 1.9.22, compileSdk/targetSdk 35, minSdk 16, Java 11, NDK r26b, dependency `com.scottyab:rootbeer-lib:0.1.1` |
-| `android/src/main/kotlin/.../SecurityPlusPlugin.kt` | All Android logic. Several private helpers are **unused** (`isDebuggerAttached`, `checkSuPaths`, `detectHooks`, `isSuperuserAppInstalled`, `isRunningInAPKMode`) |
+| `android/build.gradle` | Groovy. AGP 8.7.0, Kotlin 1.9.22, compileSdk/targetSdk 35, minSdk 16, Java 11, NDK r26b, dependency `com.scottyab:rootbeer-lib:0.1.1`. **v4.1.0**: conditional `kotlin-android` plugin for AGP 9+ compatibility. |
 | `android/src/main/AndroidManifest.xml` | FINE/COARSE/MOCK location permissions. Still has the legacy `package=` attribute and `<uses-sdk>` |
 | `android/src/test/.../SecurityPlusPluginTest.kt` | Robolectric + Mockito, uses reflection on private methods. ⚠️ Robolectric/JUnit4 are **not** declared in `build.gradle`, and `useJUnitPlatform()` is set, so these tests probably don't compile or run as-is |
 | `android/bin/` | ⚠️ Stale Eclipse/Buildship duplicate of `android/`, **tracked in git and shipped to pub.dev**. Never edit it; remove it and gitignore it if asked to clean up |
-| `ios/security_plus/Package.swift` | swift-tools 5.9, iOS 12, depends on `FlutterFramework` (`path: "../FlutterFramework"`), products `security_plus` and `security-plus` |
+| `ios/security_plus/Package.swift` | swift-tools 5.9, **iOS 13** (was 12, raised in v4.1.0), depends on `FlutterFramework` (`path: "../FlutterFramework"`), products `security_plus` and `security-plus` |
 | `ios/security_plus/Sources/security_plus/SecurityPlusPlugin.swift` | All iOS logic. Uses `import Flutter` |
 | `ios/Assets/.gitkeep` | Leftover from the CocoaPods layout, unused |
 | `test/security_plus_test.dart` | 20 Dart tests that mock the channel via `TestDefaultBinaryMessengerBinding` |
@@ -78,4 +85,5 @@ Gotchas:
 ## Conventions
 - Keep the static-getter API style and channel name `security_plus`. Method names are a public contract shared by Dart, Kotlin and Swift. Renaming one means changing all three plus the tests.
 - Native checks return plain `Boolean`/`Bool` and swallow exceptions (return `false`). Keep this best-effort behavior.
-- Don't reintroduce CocoaPods. Changing the minimum Flutter/Dart version needs a CHANGELOG note.
+- **v4.1.0+**: iOS `Package.swift` now declares iOS 13 minimum (matching `FlutterFramework` requirement).
+<EOF>
