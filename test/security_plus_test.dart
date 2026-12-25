@@ -18,6 +18,7 @@ void main() {
       'isEmulator': false,
       'isMockLocationEnabled': false,
       'isOnExternalStorage': false,
+      'isLogcatDetected': false,
     };
 
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -175,25 +176,53 @@ void main() {
     });
   });
 
+  group('Logcat Detection Tests', () {
+    test('isLogcatDetected should return false when logcat is not detected', () async {
+      mockResponses['isLogcatDetected'] = false;
+      expect(await SecurityPlus.isLogcatDetected, false);
+    });
+
+    test('isLogcatDetected should return true when logcat is detected', () async {
+      mockResponses['isLogcatDetected'] = true;
+      expect(await SecurityPlus.isLogcatDetected, true);
+    });
+
+    test('isLogcatDetected should handle exceptions', () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (MethodCall methodCall) async {
+        if (methodCall.method == 'isLogcatDetected') {
+          throw PlatformException(code: 'ERROR', message: 'Test error');
+        }
+        return false;
+      });
+
+      expect(() => SecurityPlus.isLogcatDetected, throwsA(isA<PlatformException>()));
+    });
+  });
+
   group('Multiple Security Checks', () {
     test('should handle multiple security checks in sequence', () async {
       mockResponses['isRooted'] = true;
       mockResponses['isEmulator'] = true;
       mockResponses['isMockLocationEnabled'] = true;
+      mockResponses['isLogcatDetected'] = true;
 
       expect(await SecurityPlus.isRooted, true);
       expect(await SecurityPlus.isEmulator, true);
       expect(await SecurityPlus.isMockLocationEnabled, true);
+      expect(await SecurityPlus.isLogcatDetected, true);
     });
 
     test('should handle mixed security states', () async {
       mockResponses['isRooted'] = false;
       mockResponses['isEmulator'] = true;
       mockResponses['isMockLocationEnabled'] = false;
+      mockResponses['isLogcatDetected'] = true;
 
       expect(await SecurityPlus.isRooted, false);
       expect(await SecurityPlus.isEmulator, true);
       expect(await SecurityPlus.isMockLocationEnabled, false);
+      expect(await SecurityPlus.isLogcatDetected, true);
     });
   });
 }

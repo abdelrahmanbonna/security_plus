@@ -1,3 +1,9 @@
+# 4.2.0
+
+## New Features
+
+- Added `isLogcatDetected` on Android to detect logcat via multi-layer checks (ADB/USB & wireless debugging, installed logcat viewer apps, persistent `logcatd` service/properties, and running `logcat`/`logcatd` processes).
+
 # 4.1.0
 
 ## Changes

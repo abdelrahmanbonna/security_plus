@@ -2,7 +2,12 @@
 
 ## Security Features and Updates
 
-### Version 4.1.0 (Latest)
+### Version 4.2.0 (Latest)
+
+- New Features
+  - Added Android logcat detection (`isLogcatDetected`) combining ADB/USB & wireless debugging, installed logcat viewer apps, persistent `logcatd` service/properties, and running `logcat`/`logcatd` processes
+
+### Version 4.1.0
 
 - New Features & Fixes
   - Added `FlutterFramework` SPM dependency and raised minimum iOS version to 13.0

@@ -23,6 +23,7 @@ class _MyAppState extends State<MyApp> {
       _isExtStorage = false,
       _isEmulator = false;
   bool _isMockLocationEnabled = false;
+  bool _isLogcatDetected = false;
 
   @override
   void initState() {
@@ -50,6 +51,7 @@ class _MyAppState extends State<MyApp> {
     await isEmulator();
     await isDevelopment();
     await isMockLocationEnabled();
+    await isLogcatDetected();
   }
 
   Future<void> isRooted() async {
@@ -118,6 +120,19 @@ class _MyAppState extends State<MyApp> {
     }
   }
 
+  Future<void> isLogcatDetected() async {
+    if (!Platform.isAndroid) return;
+    try {
+      bool result = await SecurityPlus.isLogcatDetected;
+      setState(() {
+        _isLogcatDetected = result;
+      });
+    } catch (e) {
+      log('\x1B[31m${"=====error======"}\x1B[0m');
+      log(e.toString());
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -135,6 +150,7 @@ class _MyAppState extends State<MyApp> {
                 Text('App is ${_isExtStorage ? "" : "not"} on external storage'),
                 Text('Device is ${_isDev ? "" : "not"} in development mode'),
                 Text('Mock location is ${_isMockLocationEnabled ? "enabled" : "disabled"}'),
+                Text('Logcat is ${_isLogcatDetected ? "detected" : "not detected"}'),
               ],
               ElevatedButton(
                 onPressed: _checkPermissionsAndInitialize,

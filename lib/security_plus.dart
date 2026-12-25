@@ -49,4 +49,13 @@ class SecurityPlus {
         await _channel.invokeMethod('isMockLocationEnabled');
     return isMockLocationEnabled;
   }
+
+  /// Android Logcat detection check
+  /// This gets the value from native channel to Flutter to know if logcat is detected on Android.
+  /// Supported on Android only (throws [MissingPluginException] on iOS).
+  static Future<bool> get isLogcatDetected async {
+    final bool isLogcatDetected =
+        await _channel.invokeMethod('isLogcatDetected');
+    return isLogcatDetected;
+  }
 }

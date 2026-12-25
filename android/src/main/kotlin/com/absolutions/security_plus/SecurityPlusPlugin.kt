@@ -44,6 +44,7 @@ class SecurityPlusPlugin: FlutterPlugin, MethodCallHandler {
             "isOnExternalStorage" -> result.success(isOnExternalStorage(context))
             "isDevelopmentModeEnable" -> result.success(developmentModeCheck(context))
             "isMockLocationEnabled" -> result.success(isMockLocationEnabled(context))
+            "isLogcatDetected" -> result.success(isLogcatDetected())
             else -> result.notImplemented()
         }
     }
@@ -53,6 +54,179 @@ class SecurityPlusPlugin: FlutterPlugin, MethodCallHandler {
         val isRooted = rootBeer.isRooted
         println("isRooted: ${isRooted || checkFridaLibraries() || checkFridaProcesses() || checkSuspiciousFiles()}")
         return isRooted || checkFridaLibraries() || checkFridaProcesses() || checkSuspiciousFiles()
+    }
+
+    fun isLogcatDetected(): Boolean {
+        return checkAdbEnabled(context) ||
+            checkLogcatApps(context) ||
+            checkLogcatProperties() ||
+            checkLogcatProcesses()
+    }
+
+    private fun checkAdbEnabled(context: Context): Boolean {
+        try {
+            val adbEnabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1) {
+                Settings.Global.getInt(
+                    context.contentResolver,
+                    Settings.Global.ADB_ENABLED,
+                    0
+                ) != 0
+            } else {
+                @Suppress("DEPRECATION")
+                Settings.Secure.getInt(
+                    context.contentResolver,
+                    Settings.Secure.ADB_ENABLED,
+                    0
+                ) != 0
+            }
+            if (adbEnabled) {
+                return true
+            }
+        } catch (e: Exception) {
+            // ignore
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                if (Settings.Global.getInt(context.contentResolver, "adb_wifi_enabled", 0) != 0) {
+                    return true
+                }
+            } catch (e: Exception) {
+                // ignore
+            }
+        }
+
+        return getSystemProperty("init.svc.adbd").equals("running", ignoreCase = true)
+    }
+
+    private fun checkLogcatProperties(): Boolean {
+        if (getSystemProperty("init.svc.logcatd").equals("running", ignoreCase = true)) {
+            return true
+        }
+        val logPersist = getSystemProperty("persist.logd.logpersistd")?.lowercase()
+        if (!logPersist.isNullOrEmpty() && logPersist.contains("logcat")) {
+            return true
+        }
+        return false
+    }
+
+    private fun getSystemProperty(key: String): String? {
+        var process: java.lang.Process? = null
+        return try {
+            process = Runtime.getRuntime().exec(arrayOf("/system/bin/getprop", key))
+            BufferedReader(InputStreamReader(process.inputStream)).use { reader ->
+                reader.readLine()?.trim()
+            }
+        } catch (e: Exception) {
+            null
+        } finally {
+            process?.destroy()
+        }
+    }
+
+    private fun checkLogcatApps(context: Context): Boolean {
+        val logcatPackages = arrayOf(
+            "com.pluscubed.matlog",
+            "com.pluscubed.matloglibre",
+            "com.nolanlawson.logcat",
+            "com.dp.logcatapp",
+            "scd.lcex",
+            "scd.lcex.pro",
+            "com.f0x1d.logfox",
+            "org.jtb.alogcat",
+            "org.jtb.alogcat.donate",
+            "com.tortel.syslog",
+            "com.tananaev.logcat"
+        )
+
+        val pm = context.packageManager
+        for (packageName in logcatPackages) {
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    pm.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
+                } else {
+                    @Suppress("DEPRECATION")
+                    pm.getPackageInfo(packageName, 0)
+                }
+                return true
+            } catch (e: PackageManager.NameNotFoundException) {
+                // Not installed
+            } catch (e: Exception) {
+                // Ignore
+            }
+        }
+        return false
+    }
+
+    private fun checkLogcatProcesses(): Boolean {
+        val logcatProcessNames = setOf("logcat", "logcatd")
+        val myPid = Process.myPid().toString()
+
+        // Scan /proc/<pid>/comm and /proc/<pid>/cmdline
+        try {
+            val procDir = File("/proc")
+            val entries = procDir.listFiles()
+            if (entries != null) {
+                for (entry in entries) {
+                    val name = entry.name
+                    if (!entry.isDirectory || name.isEmpty() || name == myPid || !name.all { it.isDigit() }) {
+                        continue
+                    }
+                    try {
+                        val commFile = File(entry, "comm")
+                        if (commFile.canRead()) {
+                            val comm = commFile.readText().trim().lowercase()
+                            if (comm in logcatProcessNames) {
+                                return true
+                            }
+                        }
+                    } catch (e: Exception) {
+                        // Ignore unreadable process entries
+                    }
+                    try {
+                        val cmdlineFile = File(entry, "cmdline")
+                        if (cmdlineFile.canRead()) {
+                            val cmdline = cmdlineFile.readText()
+                            val executable = cmdline.substringBefore('\u0000')
+                                .substringAfterLast('/')
+                                .trim()
+                                .lowercase()
+                            if (executable in logcatProcessNames) {
+                                return true
+                            }
+                        }
+                    } catch (e: Exception) {
+                        // Ignore unreadable process entries
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            // Ignore
+        }
+
+        // Fallback: check process list via `ps`
+        val whitespaceRegex = Regex("\\s+")
+        var process: java.lang.Process? = null
+        return try {
+            process = Runtime.getRuntime().exec("ps")
+            BufferedReader(InputStreamReader(process.inputStream)).use { reader ->
+                var line: String?
+                while (reader.readLine().also { line = it } != null) {
+                    val tokens = line?.trim()?.split(whitespaceRegex) ?: continue
+                    val processName = tokens.lastOrNull()
+                        ?.substringAfterLast('/')
+                        ?.lowercase()
+                    if (processName in logcatProcessNames) {
+                        return true
+                    }
+                }
+            }
+            false
+        } catch (e: Exception) {
+            false
+        } finally {
+            process?.destroy()
+        }
     }
 
     private fun isDebuggerAttached(): Boolean {
